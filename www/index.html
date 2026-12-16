@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>دفتر الملفات - متابعة الأداء</title>
+  <link rel="stylesheet" href="tw.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="stylesheet" href="fonts.css">
+  <style>
+    body {
+      font-family: 'Tajawal', sans-serif;
+      background-color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-24">
+
+  <!-- الشريط العلوي مع زر الإضافة -->
+  <header class="bg-slate-900 text-white sticky top-0 z-20 shadow-md">
+    <div class="max-w-lg mx-auto px-4 py-3.5 flex justify-between items-center">
+      <div>
+        <h1 class="text-lg font-extrabold tracking-wide">⚖️ دفتر الملفات</h1>
+        <p class="text-[11px] text-slate-400" id="todayDate"></p>
+      </div>
+      <button 
+        onclick="openModal()" 
+        class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5 transition active:scale-95"
+      >
+        <span class="text-base leading-none">+</span>
+        <span>إضافة ملف</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 pt-5 space-y-4">
+
+    <!-- بطاقات الإحصائيات -->
+    <div class="grid grid-cols-3 gap-2.5">
+      <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 text-center">
+        <p class="text-[11px] text-slate-500 mb-1">إجمالي الملفات</p>
+        <p id="statTotal" class="text-xl font-extrabold text-slate-800">0</p>
+      </div>
+      <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 text-center">
+        <p class="text-[11px] text-slate-500 mb-1">ملفات مؤداة</p>
+        <p id="statPaidCount" class="text-xl font-extrabold text-emerald-600">0</p>
+      </div>
+      <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 text-center">
+        <p class="text-[11px] text-slate-500 mb-1">مبالغ غير مؤداة</p>
+        <p id="statUnpaidFees" class="text-lg font-extrabold text-rose-600">0 د.م</p>
+      </div>
+    </div>
+
+    <!-- البحث والفلترة -->
+    <div class="space-y-3">
+      <input 
+        type="text" 
+        id="searchInput" 
+        placeholder="🔍 ابحث برقم الملف، الطرف، المحامي، أو الرقم..." 
+        class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-slate-800 shadow-sm"
+        oninput="renderCases()"
+      />
+      
+      <div class="flex gap-2 overflow-x-auto pb-1">
+        <button onclick="setFilter('الكل')" class="filter-btn active px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition shrink-0">الكل</button>
+        <button onclick="setFilter('غير مؤدى')" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-white text-rose-600 border border-rose-200 transition shrink-0">غير مؤدى</button>
+        <button onclick="setFilter('مؤدى')" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-white text-emerald-700 border border-emerald-200 transition shrink-0">مؤدى</button>
+      </div>
+    </div>
+
+    <!-- قائمة الملفات -->
+    <div id="casesList" class="space-y-3"></div>
+
+  </main>
+
+  <!-- زر الإضافة العائم في الأسفل -->
+  <button 
+    onclick="openModal()" 
+    class="fixed bottom-6 left-6 bg-slate-900 hover:bg-slate-800 text-white px-5 h-14 rounded-full shadow-lg flex items-center justify-center gap-2 text-sm font-extrabold transition transform active:scale-95 z-30"
+    title="إضافة ملف جديد"
+  >
+    <span class="text-2xl leading-none">+</span>
+    <span>إضافة ملف</span>
+  </button>
+
+  <!-- نافذة إضافة / تعديل ملف -->
+  <div id="caseModal" class="fixed inset-0 bg-black/50 backdrop-blur-xs hidden items-end sm:items-center justify-center z-40">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h2 id="modalTitle" class="text-lg font-bold text-slate-900">إضافة ملف جديد</h2>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-2xl">&times;</button>
+      </div>
+
+      <form id="caseForm" onsubmit="saveCase(event)" class="space-y-3.5">
+        <input type="hidden" id="caseId" />
+        
+        <!-- رقم الملف -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">رقم الملف *</label>
+          <input type="text" id="fileNumber" required placeholder="مثال: 2026/142" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-slate-900 outline-none" />
+        </div>
+
+        <!-- الطرف -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">الطرف *</label>
+          <input type="text" id="partyName" required placeholder="اسم الطرف المعني بالملف" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-slate-900 outline-none" />
+        </div>
+
+        <!-- قسم المحامي ورقم هاتفه مع إكمال تلقائي -->
+        <div class="bg-blue-50/50 p-3.5 rounded-2xl border border-blue-100 space-y-2.5">
+          <p class="text-xs font-extrabold text-slate-800">⚖️ بيانات المحامي والتواصل</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">اسم المحامي *</label>
+              <input 
+                type="text" 
+                id="lawyerName" 
+                list="savedLawyersList"
+                oninput="autoFillLawyerPhone()"
+                required 
+                placeholder="اكتب أو اختر المحامي" 
+                class="w-full border border-slate-200 bg-white rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-slate-900 outline-none" 
+              />
+              <datalist id="savedLawyersList"></datalist>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">رقم المحامي (واتساب) *</label>
+              <input 
+                type="tel" 
+                id="lawyerPhone" 
+                required
+                placeholder="06XXXXXXXX" 
+                dir="ltr" 
+                class="w-full border border-slate-200 bg-white rounded-xl px-3 py-2 text-sm text-right font-bold focus:ring-2 focus:ring-slate-900 outline-none" 
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- قسم المبلغ وحالة الأداء -->
+        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
+          <p class="text-xs font-extrabold text-slate-800">💰 بيانات الرسم القضائي التكميلي</p>
+          
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">المبلغ (درهم) *</label>
+              <input type="number" step="0.01" min="0" id="amount" required placeholder="0.00" class="w-full border border-slate-200 bg-white rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-slate-900 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">حالة الأداء</label>
+              <select id="isPaidSelect" onchange="handleStatusChange()" class="w-full border border-slate-200 bg-white rounded-xl px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-slate-900 outline-none">
+                <option value="false">⏳ غير مؤدى</option>
+                <option value="true">✓ مؤدى</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- ملاحظات إضافية مع أزرار جاهزة -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات</label>
+          <div class="flex flex-wrap gap-1.5 mb-2">
+            <button type="button" onclick="setNoteText('الملف يترتب عليه رسم قضائي تكميلي لم يتم أداؤه بعد.')" class="text-[11px] bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-lg font-bold hover:bg-rose-100 transition">+ الملف يترتب عليه رسم قضائي تكميلي لم يتم أداؤه بعد</button>
+            <button type="button" onclick="setNoteText('تم أداء الرسم القضائي التكميلي بصندوق المحكمة.')" class="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold hover:bg-emerald-100 transition">+ تم أداء الرسم القضائي التكميلي بصندوق المحكمة</button>
+          </div>
+          <textarea id="notes" rows="2" placeholder="اكتب ملاحظة أو اختر من العبارات الجاهزة أعلاه..." class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-slate-900 outline-none"></textarea>
+        </div>
+
+        <div class="pt-2 flex gap-2">
+          <button type="submit" class="flex-1 bg-slate-900 text-white font-bold py-3 rounded-xl hover:bg-slate-800 transition">حفظ الملف</button>
+          <button type="button" onclick="closeModal()" class="px-5 bg-slate-100 text-slate-600 font-bold py-3 rounded-xl hover:bg-slate-200 transition">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const UNPAID_NOTE = 'الملف يترتب عليه رسم قضائي تكميلي لم يتم أداؤه بعد.';
+    const PAID_NOTE = 'تم أداء الرسم القضائي التكميلي بصندوق المحكمة.';
+
+    const defaultCases = [
+      {
+        id: '1',
+        fileNumber: '2026/104',
+        partyName: 'أحمد بناني',
+        lawyerName: 'ذ. كريم الإدريسي',
+        lawyerPhone: '0661123456',
+        amount: 450,
+        isPaid: false,
+        notes: UNPAID_NOTE
+      },
+      {
+        id: '2',
+        fileNumber: '2026/89',
+        partyName: 'شركة الأفق للتجارة',
+        lawyerName: 'ذ. سلمى التازي',
+        lawyerPhone: '0662987654',
+        amount: 1200,
+        isPaid: true,
+        notes: PAID_NOTE
+      }
+    ];
+
+    let cases = JSON.parse(localStorage.getItem('law_cases_v6')) || defaultCases;
+    let currentFilter = 'الكل';
+
+    function checkIsPaid(c) {
+      return typeof c.isPaid === 'boolean' ? c.isPaid : Boolean(c.paymentDate);
+    }
+
+    document.getElementById('todayDate').textContent = new Date().toLocaleDateString('ar-MA', {
+      day: 'numeric', month: 'short', year: 'numeric'
+    });
+
+    function saveToStorage() {
+      localStorage.setItem('law_cases_v6', JSON.stringify(cases));
+      updateLawyersDatalist();
+    }
+
+    function updateLawyersDatalist() {
+      const datalist = document.getElementById('savedLawyersList');
+      const uniqueLawyers = {};
+      cases.forEach(c => {
+        if (c.lawyerName && c.lawyerPhone) {
+          uniqueLawyers[c.lawyerName.trim()] = c.lawyerPhone.trim();
+        }
+      });
+      datalist.innerHTML = Object.keys(uniqueLawyers)
+        .map(name => `<option value="${name}">${uniqueLawyers[name]}</option>`)
+        .join('');
+    }
+
+    function autoFillLawyerPhone() {
+      const nameInput = document.getElementById('lawyerName').value.trim();
+      const matchedCase = cases.find(c => c.lawyerName && c.lawyerName.trim() === nameInput && c.lawyerPhone);
+      if (matchedCase) {
+        document.getElementById('lawyerPhone').value = matchedCase.lawyerPhone;
+      }
+    }
+
+    function handleStatusChange() {
+      const isPaid = document.getElementById('isPaidSelect').value === 'true';
+      document.getElementById('notes').value = isPaid ? PAID_NOTE : UNPAID_NOTE;
+    }
+
+    function setNoteText(text) {
+      document.getElementById('notes').value = text;
+    }
+
+    function sendWhatsApp(id) {
+      const c = cases.find(item => item.id === id);
+      if (!c) return;
+
+      const isPaid = checkIsPaid(c);
+      const statusText = isPaid 
+        ? `✅ مؤدى` 
+        : UNPAID_NOTE;
+
+      const noteLine = (c.notes && c.notes !== UNPAID_NOTE) ? `\n📝 ملاحظات: ${c.notes}` : '';
+
+      const message = 
+`السلام عليكم ${c.lawyerName}،
+نحيطكم علماً بتفاصيل الرسم القضائي التكميلي الخاص بالملف:
+
+📁 رقم الملف: ${c.fileNumber}
+👤 الطرف: ${c.partyName}
+💰 المبلغ: ${Number(c.amount || 0).toLocaleString('fr-MA')} درهم
+🧾 حالة الأداء: ${statusText}${noteLine}
+
+تحياتي.`;
+
+      const encodedMsg = encodeURIComponent(message);
+      let phone = (c.lawyerPhone || '').replace(/\D/g, '');
+      
+      if (phone.startsWith('0') && phone.length === 10) {
+        phone = '212' + phone.substring(1);
+      }
+
+      const whatsappUrl = phone 
+        ? `https://wa.me/${phone}?text=${encodedMsg}` 
+        : `https://wa.me/?text=${encodedMsg}`;
+
+      window.open(whatsappUrl, '_blank');
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const isCurrent = btn.textContent.trim() === filter;
+        if (isCurrent) {
+          btn.className = 'filter-btn active px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition shrink-0';
+        } else if (btn.textContent.trim() === 'غير مؤدى') {
+          btn.className = 'filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-white text-rose-600 border border-rose-200 transition shrink-0';
+        } else if (btn.textContent.trim() === 'مؤدى') {
+          btn.className = 'filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-white text-emerald-700 border border-emerald-200 transition shrink-0';
+        } else {
+          btn.className = 'filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 transition shrink-0';
+        }
+      });
+      renderCases();
+    }
+
+    function toggleQuickPay(id) {
+      const idx = cases.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      const currentlyPaid = checkIsPaid(cases[idx]);
+      if (currentlyPaid) {
+        if (confirm('هل تريد إلغاء الأداء وإرجاع الحالة إلى غير مؤدى؟')) {
+          cases[idx].isPaid = false;
+          cases[idx].paymentDate = '';
+          cases[idx].notes = UNPAID_NOTE;
+        }
+      } else {
+        cases[idx].isPaid = true;
+        cases[idx].notes = PAID_NOTE;
+      }
+      saveToStorage();
+      renderCases();
+    }
+
+    function renderCases() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const list = document.getElementById('casesList');
+      list.innerHTML = '';
+
+      const paidList = cases.filter(c => checkIsPaid(c));
+      const unpaidList = cases.filter(c => !checkIsPaid(c));
+      const totalUnpaidAmount = unpaidList.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+
+      document.getElementById('statTotal').textContent = cases.length;
+      document.getElementById('statPaidCount').textContent = paidList.length;
+      document.getElementById('statUnpaidFees').textContent = `${totalUnpaidAmount.toLocaleString('fr-MA')} د.م`;
+
+      const filtered = cases.filter(c => {
+        const isPaid = checkIsPaid(c);
+        const matchesFilter = 
+          currentFilter === 'الكل' || 
+          (currentFilter === 'مؤدى' && isPaid) || 
+          (currentFilter === 'غير مؤدى' && !isPaid);
+        
+        const matchesSearch = 
+          c.fileNumber.toLowerCase().includes(search) || 
+          c.partyName.toLowerCase().includes(search) || 
+          c.lawyerName.toLowerCase().includes(search) ||
+          (c.lawyerPhone && c.lawyerPhone.includes(search));
+
+        return matchesFilter && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-200 space-y-3">
+            <p class="text-slate-400 text-sm">لا توجد ملفات مطابقة</p>
+            <button onclick="openModal()" class="bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-xl">+ إضافة ملف جديد</button>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(c => {
+        const isPaid = checkIsPaid(c);
+        const amountFormatted = Number(c.amount || 0).toLocaleString('fr-MA');
+
+        const card = document.createElement('div');
+        card.className = 'bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3 transition hover:border-slate-300';
+        card.innerHTML = `
+          <!-- رأس البطاقة: رقم الملف والحالة -->
+          <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+            <span class="bg-slate-900 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">ملف: ${c.fileNumber}</span>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full border ${
+              isPaid ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
+            }">
+              ${isPaid ? '✓ مؤدى' : '⏳ رسم تكميلي غير مؤدى'}
+            </span>
+          </div>
+
+          <!-- الطرف والمحامي ورقمه -->
+          <div class="space-y-1.5 text-sm">
+            <div class="flex justify-between">
+              <span class="text-slate-500 text-xs">👤 الطرف:</span>
+              <span class="font-extrabold text-slate-900">${c.partyName}</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-slate-500 text-xs">⚖️ المحامي:</span>
+              <div class="text-left">
+                <span class="font-bold text-slate-800">${c.lawyerName}</span>
+                ${c.lawyerPhone ? `<span dir="ltr" class="block text-[11px] text-slate-500 font-mono">📞 ${c.lawyerPhone}</span>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <!-- المبلغ -->
+          <div class="bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-100 flex justify-between items-center">
+            <span class="text-xs text-slate-500 font-bold">💰 المبلغ المطلوب:</span>
+            <span class="text-sm font-extrabold text-slate-900">${amountFormatted} د.م</span>
+          </div>
+
+          <!-- الملاحظات -->
+          ${c.notes ? `
+            <p class="text-xs px-3 py-2 rounded-xl border ${
+              isPaid ? 'text-emerald-800 bg-emerald-50/60 border-emerald-100' : 'text-rose-800 bg-rose-50/60 border-rose-100'
+            }">📝 <strong>ملاحظات:</strong> ${c.notes}</p>
+          ` : ''}
+
+          <!-- أزرار التحكم والواتساب -->
+          <div class="flex items-center justify-between pt-1.5 border-t border-slate-100 gap-2">
+            <div class="flex items-center gap-1.5">
+              <!-- زر واتساب -->
+              <button onclick="sendWhatsApp('${c.id}')" class="flex items-center gap-1.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs transition active:scale-95" title="إرسال للمحامي عبر واتساب">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm.029 18.88c-1.161 0-2.305-.292-3.318-.844l-3.677.964.984-3.595c-.607-1.052-.927-2.246-.926-3.468.001-3.825 3.113-6.937 6.937-6.937 1.856.001 3.598.723 4.907 2.034 1.31 1.311 2.031 3.054 2.03 4.908-.001 3.825-3.113 6.938-6.937 6.938z"/></svg>
+                <span>واتساب</span>
+              </button>
+
+              <!-- زر تسجيل الأداء -->
+              <button onclick="toggleQuickPay('${c.id}')" class="text-xs font-bold px-2.5 py-1.5 rounded-lg transition ${
+                isPaid ? 'bg-slate-100 text-slate-600 hover:bg-slate-200' : 'bg-slate-800 text-white hover:bg-slate-700'
+              }">
+                ${isPaid ? 'إلغاء الأداء' : '✓ أداء'}
+              </button>
+            </div>
+
+            <div class="flex gap-1">
+              <button onclick="editCase('${c.id}')" class="text-xs font-bold text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-lg bg-slate-100">تعديل</button>
+              <button onclick="deleteCase('${c.id}')" class="text-xs font-bold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg">حذف</button>
+            </div>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function openModal(isEdit = false) {
+      updateLawyersDatalist();
+      document.getElementById('caseModal').classList.remove('hidden');
+      document.getElementById('caseModal').classList.add('flex');
+      if (!isEdit) {
+        document.getElementById('modalTitle').textContent = 'إضافة ملف جديد';
+        document.getElementById('caseForm').reset();
+        document.getElementById('caseId').value = '';
+        document.getElementById('isPaidSelect').value = 'false';
+        document.getElementById('notes').value = UNPAID_NOTE;
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('caseModal').classList.add('hidden');
+      document.getElementById('caseModal').classList.remove('flex');
+    }
+
+    function saveCase(e) {
+      e.preventDefault();
+      const id = document.getElementById('caseId').value;
+      const isPaid = document.getElementById('isPaidSelect').value === 'true';
+      let notes = document.getElementById('notes').value.trim();
+
+      if (!notes) {
+        notes = isPaid ? PAID_NOTE : UNPAID_NOTE;
+      }
+
+      const caseData = {
+        id: id || Date.now().toString(),
+        fileNumber: document.getElementById('fileNumber').value,
+        partyName: document.getElementById('partyName').value,
+        lawyerName: document.getElementById('lawyerName').value,
+        lawyerPhone: document.getElementById('lawyerPhone').value,
+        amount: parseFloat(document.getElementById('amount').value) || 0,
+        isPaid: isPaid,
+        notes: notes
+      };
+
+      if (id) {
+        const index = cases.findIndex(c => c.id === id);
+        cases[index] = caseData;
+      } else {
+        cases.unshift(caseData);
+      }
+
+      saveToStorage();
+      closeModal();
+      renderCases();
+    }
+
+    function editCase(id) {
+      const c = cases.find(item => item.id === id);
+      if (!c) return;
+      updateLawyersDatalist();
+      document.getElementById('modalTitle').textContent = 'تعديل بيانات الملف';
+      document.getElementById('caseId').value = c.id;
+      document.getElementById('fileNumber').value = c.fileNumber;
+      document.getElementById('partyName').value = c.partyName;
+      document.getElementById('lawyerName').value = c.lawyerName;
+      document.getElementById('lawyerPhone').value = c.lawyerPhone || '';
+      document.getElementById('amount').value = c.amount;
+      document.getElementById('isPaidSelect').value = checkIsPaid(c) ? 'true' : 'false';
+      document.getElementById('notes').value = c.notes || '';
+      openModal(true);
+    }
+
+    function deleteCase(id) {
+      if (confirm('هل أنت متأكد من حذف هذا الملف نهائياً؟')) {
+        cases = cases.filter(c => c.id !== id);
+        saveToStorage();
+        renderCases();
+      }
+    }
+
+    updateLawyersDatalist();
+    renderCases();
+  </script>
+</body>
+</html>

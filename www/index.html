@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>دفتر الملفات - متابعة الأداء</title>
+  <title>دفتر الملفات - محكمة الاستئناف التجارية بأكادير</title>
   <link rel="stylesheet" href="tw.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
@@ -22,12 +22,13 @@
   <header class="bg-slate-900 text-white sticky top-0 z-20 shadow-md">
     <div class="max-w-lg mx-auto px-4 py-3.5 flex justify-between items-center">
       <div>
-        <h1 class="text-lg font-extrabold tracking-wide">⚖️ دفتر الملفات</h1>
+        <h1 class="text-[14px] font-extrabold leading-snug">⚖️ محكمة الاستئناف التجارية بأكادير</h1>
+        <p class="text-[12px] font-bold text-emerald-400">وحدة التبليغ والتحصيل</p>
         <p class="text-[11px] text-slate-400" id="todayDate"></p>
       </div>
       <button 
         onclick="openModal()" 
-        class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5 transition active:scale-95"
+        class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5 transition active:scale-95 shrink-0 whitespace-nowrap"
       >
         <span class="text-base leading-none">+</span>
         <span>إضافة ملف</span>
@@ -203,7 +204,14 @@
       }
     ];
 
-    let cases = JSON.parse(localStorage.getItem('law_cases_v6')) || defaultCases;
+    const COURT = 'محكمة الاستئناف التجارية بأكادير';
+    const UNIT = 'وحدة التبليغ والتحصيل';
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+    let cases;
+    try { cases = JSON.parse(localStorage.getItem('law_cases_v6')); } catch (e) { cases = null; }
+    if (!Array.isArray(cases)) cases = defaultCases;
     let currentFilter = 'الكل';
 
     function checkIsPaid(c) {
@@ -228,7 +236,7 @@
         }
       });
       datalist.innerHTML = Object.keys(uniqueLawyers)
-        .map(name => `<option value="${name}">${uniqueLawyers[name]}</option>`)
+        .map(name => `<option value="${esc(name)}">${esc(uniqueLawyers[name])}</option>`)
         .join('');
     }
 
@@ -261,7 +269,10 @@
       const noteLine = (c.notes && c.notes !== UNPAID_NOTE) ? `\n📝 ملاحظات: ${c.notes}` : '';
 
       const message = 
-`السلام عليكم ${c.lawyerName}،
+`${COURT}
+${UNIT}
+
+السلام عليكم ${c.lawyerName}،
 نحيطكم علماً بتفاصيل الرسم القضائي التكميلي الخاص بالملف:
 
 📁 رقم الملف: ${c.fileNumber}
@@ -269,7 +280,9 @@
 💰 المبلغ: ${Number(c.amount || 0).toLocaleString('fr-MA')} درهم
 🧾 حالة الأداء: ${statusText}${noteLine}
 
-تحياتي.`;
+مع فائق التقدير والاحترام،
+${UNIT}
+${COURT}`;
 
       const encodedMsg = encodeURIComponent(message);
       let phone = (c.lawyerPhone || '').replace(/\D/g, '');
@@ -321,7 +334,7 @@
     }
 
     function renderCases() {
-      const search = document.getElementById('searchInput').value.toLowerCase();
+      const search = document.getElementById('searchInput').value.trim().toLowerCase();
       const list = document.getElementById('casesList');
       list.innerHTML = '';
 
@@ -341,10 +354,10 @@
           (currentFilter === 'غير مؤدى' && !isPaid);
         
         const matchesSearch = 
-          c.fileNumber.toLowerCase().includes(search) || 
-          c.partyName.toLowerCase().includes(search) || 
-          c.lawyerName.toLowerCase().includes(search) ||
-          (c.lawyerPhone && c.lawyerPhone.includes(search));
+          String(c.fileNumber || '').toLowerCase().includes(search) || 
+          String(c.partyName || '').toLowerCase().includes(search) || 
+          String(c.lawyerName || '').toLowerCase().includes(search) ||
+          String(c.lawyerPhone || '').includes(search);
 
         return matchesFilter && matchesSearch;
       });
@@ -368,7 +381,7 @@
         card.innerHTML = `
           <!-- رأس البطاقة: رقم الملف والحالة -->
           <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
-            <span class="bg-slate-900 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">ملف: ${c.fileNumber}</span>
+            <span class="bg-slate-900 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">ملف: ${esc(c.fileNumber)}</span>
             <span class="text-xs font-bold px-2.5 py-1 rounded-full border ${
               isPaid ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
             }">
@@ -380,13 +393,13 @@
           <div class="space-y-1.5 text-sm">
             <div class="flex justify-between">
               <span class="text-slate-500 text-xs">👤 الطرف:</span>
-              <span class="font-extrabold text-slate-900">${c.partyName}</span>
+              <span class="font-extrabold text-slate-900">${esc(c.partyName)}</span>
             </div>
             <div class="flex justify-between items-center">
               <span class="text-slate-500 text-xs">⚖️ المحامي:</span>
               <div class="text-left">
-                <span class="font-bold text-slate-800">${c.lawyerName}</span>
-                ${c.lawyerPhone ? `<span dir="ltr" class="block text-[11px] text-slate-500 font-mono">📞 ${c.lawyerPhone}</span>` : ''}
+                <span class="font-bold text-slate-800">${esc(c.lawyerName)}</span>
+                ${c.lawyerPhone ? `<span dir="ltr" class="block text-[11px] text-slate-500 font-mono">📞 ${esc(c.lawyerPhone)}</span>` : ''}
               </div>
             </div>
           </div>
@@ -401,7 +414,7 @@
           ${c.notes ? `
             <p class="text-xs px-3 py-2 rounded-xl border ${
               isPaid ? 'text-emerald-800 bg-emerald-50/60 border-emerald-100' : 'text-rose-800 bg-rose-50/60 border-rose-100'
-            }">📝 <strong>ملاحظات:</strong> ${c.notes}</p>
+            }">📝 <strong>ملاحظات:</strong> ${esc(c.notes)}</p>
           ` : ''}
 
           <!-- أزرار التحكم والواتساب -->
@@ -461,18 +474,19 @@
 
       const caseData = {
         id: id || Date.now().toString(),
-        fileNumber: document.getElementById('fileNumber').value,
-        partyName: document.getElementById('partyName').value,
-        lawyerName: document.getElementById('lawyerName').value,
-        lawyerPhone: document.getElementById('lawyerPhone').value,
+        fileNumber: document.getElementById('fileNumber').value.trim(),
+        partyName: document.getElementById('partyName').value.trim(),
+        lawyerName: document.getElementById('lawyerName').value.trim(),
+        lawyerPhone: document.getElementById('lawyerPhone').value.trim(),
         amount: parseFloat(document.getElementById('amount').value) || 0,
+        courtUnit: UNIT,
         isPaid: isPaid,
         notes: notes
       };
 
       if (id) {
         const index = cases.findIndex(c => c.id === id);
-        cases[index] = caseData;
+        if (index === -1) cases.unshift(caseData); else cases[index] = caseData;
       } else {
         cases.unshift(caseData);
       }
